@@ -70,6 +70,12 @@ const INITIAL_STATE = {
     origin: initialOrigin,
     lockingBlockPosition: 'A',
 
+    // Multi-tool settings
+    enableMultiToolReferenceZeroing: false,
+    referenceX: 0,
+    referenceY: 0,
+    safeZRetractHeight: 15,
+
     page: PAGE_EDITOR,
 
     stage: STEP_STAGE.EMPTY,

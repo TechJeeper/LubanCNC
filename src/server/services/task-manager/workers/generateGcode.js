@@ -84,7 +84,7 @@ const checkoutBoundingBoxIsNull = (boundingBox) => {
 };
 
 // eslint-disable-next-line consistent-return
-const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, series, metadata, motorMode }) => {
+const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, series, metadata, motorMode, enableMultiToolReferenceZeroing, referenceX, referenceY, safeZRetractHeight }) => {
     if (!toolPaths && !_.isArray(toolPaths) && toolPaths.length === 0) {
         return sendMessage({ status: 'fail', value: 'modelInfo is empty.' });
     }
@@ -114,7 +114,7 @@ const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, serie
 
     for (let i = 0; i < toolPaths.length; i++) {
         const toolPath = toolPaths[i];
-        const { toolPathFiles, gcodeConfig } = toolPath;
+        const { toolPathFiles, gcodeConfig, toolParams } = toolPath;
 
         for (let j = 0; j < toolPathFiles.length; j++) {
             const toolPathFilePath = `${process.env.Tmpdir}/${toolPathFiles[j]}`;
@@ -148,9 +148,53 @@ const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, serie
                 fileTotalLines += header.split('\n').length - 2;
             }
 
-            fileTotalLines += gcodeLines.length;
+            if (enableMultiToolReferenceZeroing && i > 0 && j === 0) {
+                const prevToolPath = toolPaths[i - 1];
+                if (toolParams && prevToolPath.toolParams && toolParams.definitionId !== prevToolPath.toolParams.definitionId) {
+                    let resumeX = toolPathObj.positionX || 0;
+                    let resumeY = toolPathObj.positionY || 0;
+                    if (toolPathObj.data && toolPathObj.data.length > 0) {
+                        for (let k = 0; k < toolPathObj.data.length; k++) {
+                            const point = toolPathObj.data[k];
+                            if (point.X !== undefined && point.Y !== undefined) {
+                                resumeX += point.X;
+                                resumeY += point.Y;
+                                break;
+                            }
+                        }
+                    }
 
-            writeStream.write(gcodeLines.join('\n'));
+                    const toolChangeSpindleSpeed = 12000;
+                    const toolChangeSpindleSpeedCommand = headType === 'cnc' ? `M3 P${toolChangeSpindleSpeed}` : `M3 P${maxPower}`;
+                    const toolChangeMacro = [
+                        '; --- START OF TOOL CHANGE SEQUENCE ---',
+                        'M5                          ; Turn off spindle',
+                        `G0 Z${safeZRetractHeight}           ; Retract Z to a safe height to clear clamps/stock`,
+                        'G55                         ; Switch to Workspace 2 to save current position context',
+                        'G92 X0 Y0 Z0                ; Set current position as temporary origin',
+                        'M76                         ; Pause machine and trigger Artisan Touchscreen prompt',
+                        'G53                         ; Switch to absolute machine coordinates',
+                        `G0 X${referenceX} Y${referenceY}        ; Rapid move to the user-defined Reference Mark X/Y`,
+                        `G0 Z${safeZRetractHeight}           ; Rapid move down to a safe distance above the reference mark`,
+                        `G0 Z${safeZRetractHeight}           ; Retract new tool to safe height`,
+                        'G54                         ; Return to primary work coordinate system',
+                        `${toolChangeSpindleSpeedCommand}         ; Turn spindle back on`,
+                        'G4 S3                       ; Dwell for 3 seconds to allow spindle to reach RPM',
+                        `G0 X${resumeX.toFixed(3)} Y${resumeY.toFixed(3)}  ; Move back to the next start point`,
+                        '; --- RESUME NEXT TOOLPATH ---',
+                        ''
+                    ];
+
+                    const toolChangeMacroLines = toolChangeMacro.join('\n');
+                    writeStream.write(toolChangeMacroLines);
+                    fileTotalLines += toolChangeMacro.length;
+                }
+            }
+
+            fileTotalLines += gcodeLines.length;
+            if (gcodeLines.length > 0) {
+                writeStream.write(gcodeLines.join('\n') + '\n');
+            }
 
             if (gcodeConfig.multiPassEnabled) {
                 estimatedTime += toolPathObj.estimatedTime * gcodeConfig.multiPasses;
