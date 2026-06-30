@@ -28,6 +28,7 @@ import i18n from '../../../../lib/i18n';
 import { toFixed } from '../../../../lib/numeric-utils';
 import { NumberInput as Input } from '../../../components/Input';
 import Select from '../../../components/Select';
+import ToggleSwitch from '../../../components/ToggleSwitch';
 
 
 type OriginTypeOption = {
@@ -272,6 +273,16 @@ const JobSetupView = React.forwardRef<JobSetupViewHandle, {}>((_, ref) => {
     const initialLockingBlockPosition = useSelector((state: RootState) => state[HEAD_CNC].lockingBlockPosition);
     const [lockingBlockPosition, setLockingBlockPosition] = useState(initialLockingBlockPosition);
 
+    const initialMultiToolReferenceZeroing = useSelector((state: RootState) => state[HEAD_CNC].enableMultiToolReferenceZeroing);
+    const initialReferenceX = useSelector((state: RootState) => state[HEAD_CNC].referenceX);
+    const initialReferenceY = useSelector((state: RootState) => state[HEAD_CNC].referenceY);
+    const initialSafeZRetractHeight = useSelector((state: RootState) => state[HEAD_CNC].safeZRetractHeight);
+
+    const [enableMultiToolReferenceZeroing, setEnableMultiToolReferenceZeroing] = useState(initialMultiToolReferenceZeroing);
+    const [referenceX, setReferenceX] = useState(initialReferenceX);
+    const [referenceY, setReferenceY] = useState(initialReferenceY);
+    const [safeZRetractHeight, setSafeZRetractHeight] = useState(initialSafeZRetractHeight);
+
     const lockingBlockPositionOptions = useMemo(() => {
         return getLockingBlockPositionOptions();
     }, []);
@@ -335,6 +346,13 @@ const JobSetupView = React.forwardRef<JobSetupViewHandle, {}>((_, ref) => {
                 dispatch(editorActions.updateWorkpieceObject(HEAD_CNC));
 
                 dispatch(editorActions.setOrigin(HEAD_CNC, selectedOrigin));
+
+                dispatch(editorActions.updateState(HEAD_CNC, {
+                    enableMultiToolReferenceZeroing,
+                    referenceX,
+                    referenceY,
+                    safeZRetractHeight,
+                }));
 
                 // TODO
                 // Call change coordinate mode to move elements accordingly
@@ -559,6 +577,51 @@ const JobSetupView = React.forwardRef<JobSetupViewHandle, {}>((_, ref) => {
                     </div>
                 )
             }
+            {/* Multi-Tool Reference Zeroing */}
+            <div className="margin-top-24 margin-bottom-16 font-weight-bold sm-flex align-items-center">
+                <span className="margin-right-8">{i18n._('Enable Multi-Tool Reference Zeroing')}</span>
+                <ToggleSwitch
+                    checked={enableMultiToolReferenceZeroing}
+                    onChange={() => {
+                        setEnableMultiToolReferenceZeroing(!enableMultiToolReferenceZeroing);
+                    }}
+                />
+            </div>
+            {enableMultiToolReferenceZeroing && (
+                <div className="margin-bottom-16">
+                    <div className="sm-flex align-items-center margin-bottom-8">
+                        <span className="width-144 margin-right-8">{i18n._('Reference X')}</span>
+                        <Input
+                            size="small"
+                            type="number"
+                            value={referenceX}
+                            onChange={(value) => { setReferenceX(value); }}
+                            className="width-120"
+                        />
+                    </div>
+                    <div className="sm-flex align-items-center margin-bottom-8">
+                        <span className="width-144 margin-right-8">{i18n._('Reference Y')}</span>
+                        <Input
+                            size="small"
+                            type="number"
+                            value={referenceY}
+                            onChange={(value) => { setReferenceY(value); }}
+                            className="width-120"
+                        />
+                    </div>
+                    <div className="sm-flex align-items-center margin-bottom-8">
+                        <span className="width-144 margin-right-8">{i18n._('Safe Z Retract Height')}</span>
+                        <Input
+                            size="small"
+                            type="number"
+                            value={safeZRetractHeight}
+                            onChange={(value) => { setSafeZRetractHeight(value); }}
+                            className="width-120"
+                        />
+                    </div>
+                </div>
+            )}
+
             {
                 workpiece.shape === WorkpieceShape.Cylinder && (
                     <div className="sm-flex">

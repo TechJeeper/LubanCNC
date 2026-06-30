@@ -409,6 +409,10 @@ export const processActions = {
                 progressStatesManager,
                 coordinateMode,
                 lockingBlockPosition,
+                enableMultiToolReferenceZeroing,
+                referenceX,
+                referenceY,
+                safeZRetractHeight,
             } = getState()[headType];
             const jobOffsetMode: JobOffsetMode = getState()[headType].jobOffsetMode;
             const { setupCoordinateMethod, isConnected } = getState().workspace;
@@ -451,7 +455,11 @@ export const processActions = {
                     jobOffsetMode,
                     series: activeMachine?.identifier,
                     metadata: activeMachine?.metadata,
-                    motorMode
+                    motorMode,
+                    enableMultiToolReferenceZeroing,
+                    referenceX,
+                    referenceY,
+                    safeZRetractHeight
                 }
             });
         };
